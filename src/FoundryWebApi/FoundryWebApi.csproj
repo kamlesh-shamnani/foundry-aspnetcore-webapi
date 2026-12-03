@@ -25,14 +25,14 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.*" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <!-- Runs AI models on this machine, inside the app (free) -->
-    <PackageReference Include="Microsoft.AI.Foundry.Local" Version="*" />
+    <PackageReference Include="Microsoft.AI.Foundry.Local" Version="2.5.0" />
     <!-- One AI interface (IChatClient) for every provider -->
-    <PackageReference Include="Microsoft.Extensions.AI" Version="10.*" />
+    <PackageReference Include="Microsoft.Extensions.AI" Version="10.11.1" />
     <!-- Connects IChatClient to any OpenAI-style endpoint (Foundry Local and Azure Foundry) -->
-    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.*-*" />
-    <PackageReference Include="OpenAI" Version="2.*" />
+    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.11.1" />
+    <PackageReference Include="OpenAI" Version="2.15.0" />
   </ItemGroup>
 
 </Project>
