@@ -1,0 +1,34 @@
+@baseUrl = http://localhost:5214
+
+### Which provider and model are we using?
+GET {{baseUrl}}/api/ai-info
+
+### Single question
+POST {{baseUrl}}/api/chat
+Content-Type: application/json
+
+{ "message": "Explain what an API is in two sentences." }
+
+### Streaming answer
+POST {{baseUrl}}/api/chat/stream
+Content-Type: application/json
+
+{ "message": "Write three tips for clean C# code." }
+
+### Conversation with history - first message
+POST {{baseUrl}}/api/conversations/demo1
+Content-Type: application/json
+
+{ "message": "My name is Kamlesh. I work with C#." }
+
+### Conversation with history - second message (the model should remember)
+POST {{baseUrl}}/api/conversations/demo1
+Content-Type: application/json
+
+{ "message": "What is my name and which language do I use?" }
+
+### See the full history
+GET {{baseUrl}}/api/conversations/demo1
+
+### Delete the conversation
+DELETE {{baseUrl}}/api/conversations/demo1
