@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Microsoft Foundry with ASP.NET Core Web API</title>
+  <!-- Simple page: plain HTML, CSS and JavaScript. No npm, no build step.
+       Everything here only calls our own Web API. -->
+  <style>
+    :root {
+      --bg: #f6f7f9; --card: #ffffff; --text: #1f2328; --muted: #5d6670;
+      --border: #d9dde3; --accent: #0f6cbd; --accent-soft: #e8f1fb;
+      --ok: #1a7f37; --warn: #9a6700; --bad: #cf222e;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    header { background: var(--card); border-bottom: 1px solid var(--border); padding: 14px 24px;
+             display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    header h1 { font-size: 18px; margin: 0; }
+    .badge { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+    nav { display: flex; gap: 4px; padding: 12px 24px 0; flex-wrap: wrap; }
+    nav button { border: 1px solid var(--border); border-bottom: none; background: #eceff3; padding: 10px 16px;
+                 border-radius: 8px 8px 0 0; cursor: pointer; font-size: 14px; color: var(--muted); }
+    nav button.active { background: var(--card); color: var(--text); font-weight: 600; }
+    main { margin: 0 24px 24px; background: var(--card); border: 1px solid var(--border); border-radius: 0 8px 8px 8px; padding: 20px; }
+    .tab { display: none; } .tab.active { display: block; }
+    .hint { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+    textarea, input[type=text] { width: 100%; font: inherit; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
+    textarea { min-height: 110px; resize: vertical; }
+    .row { display: flex; gap: 8px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
+    .row input[type=text] { flex: 1; min-width: 200px; }
+    button.primary { background: var(--accent); color: #fff; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+    button.secondary { background: #fff; color: var(--accent); border: 1px solid var(--accent); padding: 10px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+    button:disabled { opacity: .5; cursor: wait; }
+    .output { white-space: pre-wrap; background: #fafbfc; border: 1px solid var(--border); border-radius: 6px; padding: 12px; margin-top: 14px; min-height: 48px; }
+    .chat { border: 1px solid var(--border); border-radius: 6px; padding: 12px; height: 380px; overflow-y: auto; background: #fafbfc; }
+    .msg { margin: 8px 0; padding: 10px 12px; border-radius: 8px; max-width: 80%; white-space: pre-wrap; }
+    .msg.user { background: var(--accent); color: #fff; margin-left: auto; }
+    .msg.ai { background: #fff; border: 1px solid var(--border); }
+    .msg.error { background: #ffebe9; border: 1px solid var(--bad); color: var(--bad); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 14px; }
+    .field { border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
+    .field .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .field .value { font-size: 18px; font-weight: 600; margin-top: 4px; }
+    .High, .Negative { color: var(--bad); } .Medium, .Neutral { color: var(--warn); } .Low, .Positive { color: var(--ok); }
+    .samples { font-size: 13px; color: var(--muted); margin-top: 8px; }
+    .samples a { color: var(--accent); cursor: pointer; margin-right: 10px; }
+    label.inline { font-size: 14px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+    footer { text-align: center; color: var(--muted); font-size: 13px; padding-bottom: 20px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Microsoft Foundry with ASP.NET Core Web API</h1>
+  <span class="badge" id="badge">Loading provider...</span>
+</header>
+
+<nav>
+  <button class="active" data-tab="chat">Chat</button>
+  <button data-tab="helper">Ticket helper</button>
+  <button data-tab="triage">Ticket triage</button>
+  <button data-tab="assistant">Order assistant</button>
+</nav>
+
+<main>
+  <!-- ===== Chat (main demo) ===== -->
+  <section class="tab active" id="chat">
+    <p class="hint">Chat with history. The model remembers what you said earlier in this conversation.
+      Uses <code>/api/conversations/{id}</code>, or <code>/api/chat/stream</code> when streaming is on.</p>
+    <div class="chat" id="chatLog"></div>
+    <div class="row">
+      <input type="text" id="chatInput" placeholder="Type a message and press Enter">
+      <label class="inline"><input type="checkbox" id="chatStream"> Stream (no history)</label>
+      <button class="primary" id="chatSend">Send</button>
+      <button class="secondary" id="chatNew">New chat</button>
+    </div>
+  </section>
+
+  <!-- ===== Example 1: prompt templates ===== -->
+  <section class="tab" id="helper">
+    <p class="hint"><b>Example 1: Prompt templates.</b> Same ticket, two different jobs. A fixed system prompt
+      tells the model what to do. Uses <code>/api/support/summary</code> and <code>/api/support/reply-draft</code>.</p>
+    <textarea id="helperTicket"></textarea>
+    <div class="samples">Sample tickets: <span class="sampleLinks" data-target="helperTicket"></span></div>
+    <div class="row">
+      <button class="primary" id="btnSummary">Summarise</button>
+      <button class="primary" id="btnReply">Draft a reply</button>
+    </div>
+    <div class="output" id="helperOut">The result appears here.</div>
+  </section>
+
+  <!-- ===== Example 2: structured output ===== -->
+  <section class="tab" id="triage">
+    <p class="hint"><b>Example 2: Structured output.</b> The model fills in a C# object
+      (<code>TicketTriage</code>) instead of writing free text. Uses <code>/api/support/triage</code>.
+      Works best with a bigger model such as <code>phi-4-mini</code>.</p>
+    <textarea id="triageTicket"></textarea>
+    <div class="samples">Sample tickets: <span class="sampleLinks" data-target="triageTicket"></span></div>
+    <div class="row"><button class="primary" id="btnTriage">Triage ticket</button></div>
+    <div class="grid" id="triageGrid"></div>
+    <div class="output" id="triageOut">The JSON returned by the API appears here.</div>
+  </section>
+
+  <!-- ===== Example 3: tool calling ===== -->
+  <section class="tab" id="assistant">
+    <p class="hint"><b>Example 3: Tool calling.</b> The model can call two C# methods:
+      <code>GetOrderStatus(orderId)</code> and <code>GetOrdersForCustomer(email)</code>.
+      Try: <i>"Where is my order 1002?"</i> or <i>"What orders does asha@example.com have?"</i>
+      Works best with a bigger model such as <code>phi-4-mini</code>.</p>
+    <div class="chat" id="asstLog"></div>
+    <div class="row">
+      <input type="text" id="asstInput" placeholder="Ask about an order">
+      <button class="primary" id="asstSend">Send</button>
+      <button class="secondary" id="asstNew">New chat</button>
+    </div>
+  </section>
+</main>
+
+<footer>Demo by Kamlesh Shamnani &middot; Runs on Foundry Local or Azure Foundry, chosen in appsettings.json</footer>
+
+<script>
+  // ---------- Helpers ----------
+  const $ = id => document.getElementById(id);
+  const newId = () => Math.random().toString(36).slice(2, 10);
+
+  async function postJson(url, body) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const text = await res.text();
+    let data; try { data = JSON.parse(text); } catch { data = text; }
+    if (!res.ok) throw new Error(typeof data === "string" ? data : JSON.stringify(data, null, 2));
+    return data;
+  }
+
+  function addMsg(log, role, text) {
+    const div = document.createElement("div");
+    div.className = "msg " + role;
+    div.textContent = text;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+    return div;
+  }
+
+  async function busy(buttons, work) {
+    buttons.forEach(b => b.disabled = true);
+    try { await work(); } finally { buttons.forEach(b => b.disabled = false); }
+  }
+
+  // ---------- Tabs ----------
+  document.querySelectorAll("nav button").forEach(btn => btn.onclick = () => {
+    document.querySelectorAll("nav button, .tab").forEach(el => el.classList.remove("active"));
+    btn.classList.add("active");
+    $(btn.dataset.tab).classList.add("active");
+  });
+
+  // ---------- Provider badge ----------
+  fetch("/api/ai-info").then(r => r.json())
+    .then(i => $("badge").textContent = `Provider: ${i.provider} · Model: ${i.model}`)
+    .catch(() => $("badge").textContent = "API not reachable");
+
+  // ---------- Sample tickets ----------
+  const samples = {
+    "Late delivery": "Hi, I ordered a USB-C charger (order 1002) last week and it still has not arrived. I need it for work on Monday. Can you tell me when it will come? Asha",
+    "Double charge": "I was charged twice for my laptop stand, order 1003. Please refund the extra payment as soon as possible. This is really frustrating. Ravi",
+    "Happy customer": "Just wanted to say the wireless mouse arrived early and works great. Thanks for the fast service! Asha",
+    "Login problem": "I cannot log in to my account. It says my password is wrong but I reset it twice already. Please help."
+  };
+  document.querySelectorAll(".sampleLinks").forEach(span => {
+    Object.entries(samples).forEach(([name, text]) => {
+      const a = document.createElement("a");
+      a.textContent = name;
+      a.onclick = () => $(span.dataset.target).value = text;
+      span.appendChild(a);
+    });
+  });
+  $("helperTicket").value = samples["Late delivery"];
+  $("triageTicket").value = samples["Double charge"];
+
+  // ---------- Chat (with history, or streaming) ----------
+  let chatId = newId();
+  async function sendChat() {
+    const text = $("chatInput").value.trim();
+    if (!text) return;
+    $("chatInput").value = "";
+    addMsg($("chatLog"), "user", text);
+
+    await busy([$("chatSend")], async () => {
+      try {
+        if ($("chatStream").checked) {
+          // Streaming: read the answer piece by piece as the model writes it
+          const bubble = addMsg($("chatLog"), "ai", "");
+          const res = await fetch("/api/chat/stream", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: text })
+          });
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            bubble.textContent += decoder.decode(value, { stream: true });
+            $("chatLog").scrollTop = $("chatLog").scrollHeight;
+          }
+        } else {
+          const data = await postJson(`/api/conversations/${chatId}`, { message: text });
+          addMsg($("chatLog"), "ai", data.reply);
+        }
+      } catch (e) { addMsg($("chatLog"), "error", e.message); }
+    });
+  }
+  $("chatSend").onclick = sendChat;
+  $("chatInput").onkeydown = e => { if (e.key === "Enter") sendChat(); };
+  $("chatNew").onclick = () => { chatId = newId(); $("chatLog").innerHTML = ""; };
+
+  // ---------- Example 1: prompt templates ----------
+  async function runHelper(url) {
+    $("helperOut").textContent = "Thinking...";
+    await busy([$("btnSummary"), $("btnReply")], async () => {
+      try {
+        const data = await postJson(url, { ticketText: $("helperTicket").value });
+        $("helperOut").textContent = data.text;
+      } catch (e) { $("helperOut").textContent = "Error: " + e.message; }
+    });
+  }
+  $("btnSummary").onclick = () => runHelper("/api/support/summary");
+  $("btnReply").onclick = () => runHelper("/api/support/reply-draft");
+
+  // ---------- Example 2: structured output ----------
+  $("btnTriage").onclick = async () => {
+    $("triageGrid").innerHTML = "";
+    $("triageOut").textContent = "Thinking...";
+    await busy([$("btnTriage")], async () => {
+      try {
+        const t = await postJson("/api/support/triage", { ticketText: $("triageTicket").value });
+        $("triageOut").textContent = JSON.stringify(t, null, 2);
+        [["Category", t.category], ["Urgency", t.urgency], ["Sentiment", t.sentiment]].forEach(([label, value]) => {
+          const div = document.createElement("div");
+          div.className = "field";
+          div.innerHTML = `<div class="label">${label}</div><div class="value"></div>`;
+          div.querySelector(".value").textContent = value;
+          div.querySelector(".value").classList.add(value);
+          $("triageGrid").appendChild(div);
+        });
+      } catch (e) { $("triageOut").textContent = "Error: " + e.message; }
+    });
+  };
+
+  // ---------- Example 3: tool calling ----------
+  let asstId = newId();
+  async function sendAssistant() {
+    const text = $("asstInput").value.trim();
+    if (!text) return;
+    $("asstInput").value = "";
+    addMsg($("asstLog"), "user", text);
+    await busy([$("asstSend")], async () => {
+      try {
+        const data = await postJson(`/api/support/assistant/${asstId}`, { message: text });
+        addMsg($("asstLog"), "ai", data.text);
+      } catch (e) { addMsg($("asstLog"), "error", e.message); }
+    });
+  }
+  $("asstSend").onclick = sendAssistant;
+  $("asstInput").onkeydown = e => { if (e.key === "Enter") sendAssistant(); };
+  $("asstNew").onclick = () => { asstId = newId(); $("asstLog").innerHTML = ""; };
+</script>
+</body>
+</html>

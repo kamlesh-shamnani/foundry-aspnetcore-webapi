@@ -10,15 +10,15 @@ namespace FoundryWebApi.Services;
 /// </summary>
 public class ConversationStore
 {
-    private const string SystemPrompt =
+    public const string DefaultSystemPrompt =
         "You are a helpful assistant. Answer in simple, plain English. " +
         "If you do not know something, say that you do not know. Do not guess.";
 
     private readonly ConcurrentDictionary<string, List<ChatMessage>> _conversations = new();
 
-    public List<ChatMessage> GetOrCreate(string conversationId) =>
+    public List<ChatMessage> GetOrCreate(string conversationId, string systemPrompt = DefaultSystemPrompt) =>
         _conversations.GetOrAdd(conversationId, _ =>
-            [new ChatMessage(ChatRole.System, SystemPrompt)]);
+            [new ChatMessage(ChatRole.System, systemPrompt)]);
 
     public bool Delete(string conversationId) =>
         _conversations.TryRemove(conversationId, out _);

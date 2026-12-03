@@ -32,3 +32,29 @@ GET {{baseUrl}}/api/conversations/demo1
 
 ### Delete the conversation
 DELETE {{baseUrl}}/api/conversations/demo1
+
+### ===== More examples: customer support =====
+
+### Example 1a: summarise a ticket (prompt template)
+POST {{baseUrl}}/api/support/summary
+Content-Type: application/json
+
+{ "ticketText": "Hi, I ordered a USB-C charger (order 1002) last week and it still has not arrived. I need it for work on Monday. Asha" }
+
+### Example 1b: draft a reply (prompt template)
+POST {{baseUrl}}/api/support/reply-draft
+Content-Type: application/json
+
+{ "ticketText": "Hi, I ordered a USB-C charger (order 1002) last week and it still has not arrived. I need it for work on Monday. Asha" }
+
+### Example 2: triage a ticket (structured output)
+POST {{baseUrl}}/api/support/triage
+Content-Type: application/json
+
+{ "ticketText": "I was charged twice for my laptop stand, order 1003. Please refund the extra payment as soon as possible. This is really frustrating." }
+
+### Example 3: order assistant (tool calling)
+POST {{baseUrl}}/api/support/assistant/test1
+Content-Type: application/json
+
+{ "message": "Where is my order 1002?" }

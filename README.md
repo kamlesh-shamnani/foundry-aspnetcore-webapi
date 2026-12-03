@@ -57,6 +57,9 @@ Later runs skip the downloads and start much faster. Wait for the line `Foundry 
 
 ### 3. Try it
 
+**Easiest: open the web page** at **http://localhost:5214**. It has a chat window (with streaming) and a tab for each example.
+
+
 Open `src/FoundryWebApi/FoundryWebApi.http` in Visual Studio or VS Code (REST Client extension) and send the requests, or use PowerShell:
 
 ```powershell
@@ -80,6 +83,22 @@ Invoke-RestMethod -Method Post -Uri http://localhost:5214/api/chat `
 For step-by-step tests with expected results, see **[TESTING.md](TESTING.md)**.
 
 > A small local model gives simpler answers than a cloud model. That is expected, not a bug.
+
+---
+
+## More examples: a customer support story
+
+Three small examples that show how businesses use AI models today. Each one has its own tab on the web page.
+
+| # | Example | Technique | Real-world use |
+|---|---|---|---|
+| 1 | Ticket helper | Prompt templates | Summarise tickets, draft replies for an agent to check |
+| 2 | Ticket triage | Structured output | Sort tickets by category and urgency into a C# object |
+| 3 | Order assistant | Tool calling | A chatbot that calls your C# methods to look up real orders |
+
+> Examples 2 and 3 work best with a bigger model such as `phi-4-mini` (16 GB RAM recommended).
+
+Full explanation and code walkthrough: **[docs/examples.md](docs/examples.md)**
 
 ---
 
@@ -112,8 +131,14 @@ src/FoundryWebApi/
 │   ├── AiInfoController.cs
 │   ├── ChatController.cs
 │   └── ConversationController.cs
+├── Examples/Support/          # "More examples" (not in the main guide)
+│   ├── SupportController.cs   # prompt templates, structured output, tool calling
+│   ├── SupportPrompts.cs      # system prompts for each job
+│   └── OrderService.cs        # fake order data + methods the model can call
 ├── Services/
 │   └── ConversationStore.cs   # in-memory chat history (demo only)
+├── wwwroot/
+│   └── index.html             # simple web page (plain HTML + JavaScript)
 ├── Program.cs                 # registers IChatClient
 ├── appsettings.json           # Provider: Local | Foundry
 └── FoundryWebApi.http         # ready-made test requests

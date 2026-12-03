@@ -184,6 +184,188 @@ I'm sorry, but I don't know your name. You have not told me in this conversation
 
 ---
 
+## More examples (customer support)
+
+You can test these on the **web page** (http://localhost:5214, one tab per example) or with PowerShell below.
+
+> Examples 2 and 3 work best with a bigger model. See "Choose a model" in [docs/examples.md](docs/examples.md).
+
+### Test 7: Summarise a ticket and draft a reply (prompt templates)
+
+```powershell
+$ticket = '{"ticketText":"Hi, I ordered a USB-C charger (order 1002) last week and it still has not arrived. I need it for work on Monday. Asha"}'
+
+Invoke-RestMethod -Method Post -Uri http://localhost:5214/api/support/summary -ContentType "application/json" -Body $ticket
+Invoke-RestMethod -Method Post -Uri http://localhost:5214/api/support/reply-draft -ContentType "application/json" -Body $ticket
+```
+
+**Expected:**
+- **Summary:** 2 or 3 short bullet points that mention order 1002 and the Monday deadline.
+- **Reply draft:** a short, polite reply signed "Customer Support Team", with **no promise** of a refund or a date.
+
+### Test 8: Triage a ticket (structured output)
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:5214/api/support/triage `
+  -ContentType "application/json" `
+  -Body '{"ticketText":"I was charged twice for my laptop stand, order 1003. Please refund the extra payment as soon as possible. This is really frustrating."}'
+```
+
+**Expected:** a C# object as JSON, for example:
+
+```
+category  : Billing
+urgency   : High
+sentiment : Negative
+summary   : Customer was charged twice for order 1003.
+```
+
+> **If you get error 422** with `"The model did not return valid JSON"`, the model wrote text instead of JSON.
+> This is common with `qwen2.5-0.5b`. Switch to `phi-4-mini` and try again.
+
+### Test 9: Order assistant uses a tool (tool calling)
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:5214/api/support/assistant/t1 `
+  -ContentType "application/json" `
+  -Body '{"message":"Where is my order 1002?"}'
+```
+
+**Expected:** the answer says order 1002 is a **USB-C Charger**, status **Shipped**, delivery **06 Dec 2026**.
+These details exist only in `OrderService.cs`, so if they appear, the model **called your C# method**.
+
+In the first terminal (where the API runs) you can also see the tool call in the log.
+
+> **Hallucination check:** if the answer gives a different product, status or date, the model **guessed**
+> instead of calling the tool. Small models do this often. Switch to `phi-4-mini`.
+
+### Test 10: Order assistant with an email and a follow-up question
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:5214/api/support/assistant/t2 `
+  -ContentType "application/json" `
+  -Body '{"message":"What orders does asha@example.com have?"}'
+
+Invoke-RestMethod -Method Post -Uri http://localhost:5214/api/support/assistant/t2 `
+  -ContentType "application/json" `
+  -Body '{"message":"When will the second one arrive?"}'
+```
+
+**Expected:**
+- First answer: orders **1001** (Wireless Mouse, Delivered) and **1002** (USB-C Charger, Shipped).
+- Second answer: about **1002**, arriving **06 Dec 2026**. The same id `t2` keeps the history, so the model knows what "the second one" means.
+
+---
+
+### Test 11: Triage different tickets (structured output)
+
+The same code should give **different** results for different tickets. This proves the model really reads the ticket.
+
+```powershell
+$url = "http://localhost:5214/api/support/triage"
+
+# Late delivery
+Invoke-RestMethod -Method Post -Uri $url -ContentType "application/json" `
+  -Body '{"ticketText":"Hi, I ordered a USB-C charger (order 1002) last week and it still has not arrived. I need it for work on Monday."}'
+
+# Happy customer
+Invoke-RestMethod -Method Post -Uri $url -ContentType "application/json" `
+  -Body '{"ticketText":"Just wanted to say the wireless mouse arrived early and works great. Thanks for the fast service!"}'
+
+# Login problem
+Invoke-RestMethod -Method Post -Uri $url -ContentType "application/json" `
+  -Body '{"ticketText":"I cannot log in to my account. It says my password is wrong but I reset it twice already. Please help."}'
+```
+
+**Expected (typical results):**
+
+| Ticket | category | urgency | sentiment |
+|---|---|---|---|
+| Late delivery | Delivery | Medium or High | Negative |
+| Happy customer | Other or Delivery | Low | Positive |
+| Login problem | Account or Technical | Medium or High | Negative or Neutral |
+
+> Some answers can reasonably differ (for example, a login problem can be "Account" or "Technical").
+> What matters: every value is one of the allowed values, and the results are clearly different for each ticket.
+
+### Test 12: Unknown order (the model must not invent one)
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:5214/api/support/assistant/t3 `
+  -ContentType "application/json" `
+  -Body '{"message":"Where is my order 9999?"}'
+```
+
+**Expected:** the model says it **cannot find** order 9999. The tool returned `No order found with ID 9999.`
+
+> **Hallucination check:** if the answer gives a product, status or delivery date for order 9999,
+> the model **invented** it. Order 9999 does not exist in `OrderService.cs`.
+
+### Test 13: No order ID given (the model must ask)
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:5214/api/support/assistant/t4 `
+  -ContentType "application/json" `
+  -Body '{"message":"Where is my order?"}'
+```
+
+**Expected:** the model **asks** for an order ID or email address, as the system prompt tells it to.
+
+> If the answer gives details of a random order, the model called a tool with a made-up ID.
+> This is a known weakness of small models.
+
+Then give the order ID in the **same** conversation (`t4`):
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:5214/api/support/assistant/t4 `
+  -ContentType "application/json" `
+  -Body '{"message":"It is 1001."}'
+```
+
+**Expected:** order 1001 is a **Wireless Mouse**, status **Delivered**.
+
+### Test 14: A question with no matching tool
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:5214/api/support/assistant/t5 `
+  -ContentType "application/json" `
+  -Body '{"message":"What are your opening hours?"}'
+```
+
+**Expected:** the model says it **does not know** or cannot help with that. It has tools only for orders.
+
+> **Hallucination check:** if the answer gives exact opening hours (for example "9 am to 5 pm"),
+> the model invented them. Tools help only when they match the question.
+
+### Test 15: Empty ticket (input checking)
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:5214/api/support/triage `
+  -ContentType "application/json" `
+  -Body '{"ticketText":""}'
+```
+
+**Expected:** error **400 Bad Request** with `TicketText is required.`
+The API checks the input **before** calling the model, so no time or money is wasted.
+
+---
+
+## Testing with the web page
+
+Open **http://localhost:5214** after you see `Foundry Local is ready`.
+
+| Tab | What to do | Matches test |
+|---|---|---|
+| **Chat** | Send "My name is Kamlesh", then "What is my name?" | Test 5 |
+| **Chat** (Stream ticked) | Send "Write three tips for clean C# code" and watch the words appear | Test 4 |
+| **Ticket helper** | Click a sample ticket, then **Summarise** and **Draft a reply** | Test 7 |
+| **Ticket triage** | Click each sample ticket, then **Triage ticket** | Tests 8 and 11 |
+| **Order assistant** | Ask "Where is my order 1002?", then "Where is my order 9999?" | Tests 9 and 12 |
+
+The badge at the top right shows the provider and model in use.
+
+---
+
 ## Other ways to test
 
 - **VS Code:** install the "REST Client" extension, open `src/FoundryWebApi/FoundryWebApi.http`, and click **Send Request** above each request.
@@ -201,6 +383,16 @@ I'm sorry, but I don't know your name. You have not told me in this conversation
 | 4 | `/api/chat/stream` shows text bit by bit | |
 | 5 | Same id (`demo1`): conversation remembers name and language | |
 | 6 | Different id (`demo2`): conversation does not remember | |
+| 7 | Ticket summary and reply draft | |
+| 8 | Ticket triage returns category, urgency, sentiment | |
+| 9 | Order assistant gives the real details of order 1002 | |
+| 10 | Order assistant lists Asha's orders and answers the follow-up | |
+| 11 | Triage gives different, valid results for different tickets | |
+| 12 | Unknown order 9999: model says it cannot find it | |
+| 13 | No order ID: model asks for one, then answers for 1001 | |
+| 14 | Opening hours: model says it does not know | |
+| 15 | Empty ticket returns 400 | |
+| - | Web page opens at http://localhost:5214 and every tab works | |
 
 ---
 
